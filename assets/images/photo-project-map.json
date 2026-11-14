@@ -1,0 +1,38 @@
+{
+  "assigned": [
+    {
+      "source": "WhatsApp Image 2026-11-12 at 10.16.48 AM.jpeg",
+      "file": "agitator-pulley-shaft-photo.jpg",
+      "projects": [
+        "mixer"
+      ],
+      "label": "fabricatedPulley"
+    },
+    {
+      "source": "WhatsApp Image 2026-11-12 at 2.36.35 PM.jpeg",
+      "file": "agitator-drive-shaft-photo.jpg",
+      "projects": [
+        "mixer"
+      ],
+      "label": "fabricatedShaft"
+    },
+    {
+      "source": "WhatsApp Image 2026-11-14 at 11.22.10 AM.jpeg",
+      "file": "impeller-manufactured-photo.jpg",
+      "projects": [
+        "impeller",
+        "pump"
+      ],
+      "label": "manufacturedImpeller"
+    },
+    {
+      "source": "WhatsApp Image 2026-11-04 at 2.53.37 PM.jpeg",
+      "file": "agitator-support-frame-photo.jpg",
+      "projects": [
+        "mixer"
+      ],
+      "label": "fabricatedFrame"
+    }
+  ],
+  "pending": []
+}

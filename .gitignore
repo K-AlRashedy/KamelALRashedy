@@ -1,0 +1,43 @@
+_site/
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+work/
+
+# Local originals and obsolete exports are retained on this computer.
+/assets/images/agitator-velocity.png
+/assets/images/crane-cover.png
+/assets/images/crane.png
+/assets/images/impeller.png
+/assets/images/mixer.png
+/assets/images/pump.png
+/assets/images/rack.png
+/assets/images/tanks-upright.png
+/assets/images/tanks.png
+/assets/images/trolley.png
+/assets/images/valve.png
+/assets/images/WhatsApp Image 2026-11-04 at 2.53.37 PM.jpeg
+/assets/images/WhatsApp Image 2026-11-12 at 10.16.48 AM.jpeg
+/assets/images/WhatsApp Image 2026-11-12 at 2.36.35 PM.jpeg
+/assets/images/WhatsApp Image 2026-11-14 at 11.22.10 AM.jpeg
+/assets/images/WhatsApp Image 2026-11-14 at 11.35.28 AM.jpeg
+/assets/models/agitator.glb
+/assets/models/Assem.x_t
+/assets/models/battery.glb
+/assets/models/crane-detail.glb
+/assets/models/crane.glb
+/assets/models/impeller.stl
+/assets/models/mixer.glb
+/assets/models/pump.glb
+/assets/models/pump.stl
+/assets/models/rack.glb
+/assets/models/storage.x_t
+/assets/models/tanks.glb
+/assets/models/trolley.glb
+/assets/models/valve.glb
+/source-models/Assem1.zip
+/source-models/crane.zip
+/tools/image-edit-notes.md
+/tools/optimise-glb.py
+/tools/stl-to-glb.py

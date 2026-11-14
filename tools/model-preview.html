@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transparent CAD previews</title><style>html,body,#model{width:100%;height:100%;margin:0}body{background:#e5eefb}canvas{display:block;width:100%;height:100%}#tools{position:fixed;z-index:2;top:12px;right:12px;display:flex;gap:8px}button,select{padding:10px;background:white;border:1px solid #9ab5dc;font:14px Arial}#preview-output{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}</style><script type="importmap">{"imports":{"three":"../assets/vendor/three.module.js"}}</script><script src="../projects.js" defer></script><script src="../viewer.js" defer></script></head><body><div id="model" role="region" aria-label="CAD render">Loading model…</div><div id="tools"><select id="model-choice" aria-label="Project model"></select><button id="prepare-image">Prepare transparent PNG</button><span id="status" role="status"></span></div><script>
+let previewViewer,controller,version=0;
+addEventListener('DOMContentLoaded',()=>{
+ const select=document.querySelector('#model-choice');
+ for(const p of PORTFOLIO_PROJECTS){const o=document.createElement('option');o.value=p.id;o.textContent=p.title.en;select.appendChild(o);}
+ async function load(){
+  const current=++version;controller?.abort();previewViewer?.dispose();document.querySelector('#preview-output')?.remove();controller=new AbortController();
+  document.querySelector('#status').textContent='Loading';const p=PORTFOLIO_PROJECTS.find(p=>p.id===select.value);
+  try{const viewer=await createCadViewer(document.querySelector('#model'),'../assets/models/'+p.coverModel,{cover:true,label:p.title.en+' CAD render',pumpView:p.pumpView,signal:controller.signal});if(current!==version){viewer.dispose();return;}previewViewer=viewer;document.querySelector('#status').textContent='Ready';}catch(e){console.error(e);if(current===version)document.querySelector('#status').textContent='Load failed';}
+ }
+ select.addEventListener('change',load);
+ document.querySelector('#prepare-image').addEventListener('click',()=>{if(!previewViewer)return;document.querySelector('#preview-output')?.remove();const img=new Image();img.id='preview-output';img.alt='Transparent CAD preview';img.src=previewViewer.capture();document.body.appendChild(img);document.querySelector('#status').textContent='PNG prepared';});
+ load();
+});
+</script></body></html>
