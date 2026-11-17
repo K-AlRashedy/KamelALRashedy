@@ -10,18 +10,18 @@ window.createCadViewer=async function(container,path,options){
  geometry.scale(3/extent,3/extent,3/extent);geometry.computeBoundingSphere();
  let renderer;
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch(error){geometry.dispose();throw error;}
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(max-width:760px)').matches?1.5:2));renderer.setClearColor(0xe3ecfa,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(max-width:760px)').matches?1.5:2));renderer.setClearColor(0xe3ecfa,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(36,1,.01,100);
  const material=new THREE.MeshStandardMaterial({color:0x9cb2d1,metalness:.36,roughness:.4,side:THREE.DoubleSide});
  const mesh=new THREE.Mesh(geometry,material);scene.add(mesh);
- const edgeGeometry=new THREE.EdgesGeometry(geometry,25);const edgeMaterial=new THREE.LineBasicMaterial({color:0x24456b,transparent:true,opacity:.42});const edges=new THREE.LineSegments(edgeGeometry,edgeMaterial);edges.visible=false;scene.add(edges);
- scene.add(new THREE.HemisphereLight(0xf7fbff,0x52657f,2.7));
- [[4,6,5,3.5],[-5,2,-3,2.4],[1,-4,3,.9]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
+ const edgeGeometry=new THREE.EdgesGeometry(geometry,25);const edgeMaterial=new THREE.LineBasicMaterial({color:0x555555,transparent:true,opacity:.62});const edges=new THREE.LineSegments(edgeGeometry,edgeMaterial);edges.visible=true;scene.add(edges);
+ scene.add(new THREE.HemisphereLight(0xf7fbff,0x52657f,.65));
+ [[4,6,5,1.2],[-5,2,-3,.3],[1,-4,3,.35]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',options.label);canvas.addEventListener('contextmenu',e=>e.preventDefault());
  container.replaceChildren(canvas);
  const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=2;controls.maxDistance=18;controls.autoRotateSpeed=1.2;controls.target.set(0,0,0);
  let disposed=false,raf=0,width=0,height=0;
- const reset=()=>{const aspect=Math.max(container.clientWidth,1)/Math.max(container.clientHeight,1);const radius=geometry.boundingSphere.radius;const fov=Math.min(camera.fov*Math.PI/180,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*aspect));const distance=radius/Math.sin(fov/2)*1.12;camera.position.set(distance*.65,distance*.38,distance*.68);controls.target.set(0,0,0);controls.update();};
+ const reset=()=>{const aspect=Math.max(container.clientWidth,1)/Math.max(container.clientHeight,1);const radius=geometry.boundingSphere.radius;const fov=Math.min(camera.fov*Math.PI/180,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*aspect));const distance=radius/Math.sin(fov/2)*1.05;camera.position.set(distance*.65,distance*.38,distance*.68);controls.target.set(0,0,0);controls.update();};
  const resize=()=>{if(disposed)return;const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;const first=width===0;width=w;height=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(first)reset();};
  const observer=new ResizeObserver(resize);observer.observe(container);resize();
  const animate=()=>{if(disposed)return;raf=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
@@ -46,7 +46,6 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
  const extent=Math.max(size.x,size.y,size.z);
  if(!Number.isFinite(extent)||extent<=0){disposeTree(model);throw new Error('Empty model');}
- const palette=[0x4386d4,0x2da698,0xd6a35b,0x9b86c9,0xdb866b,0x91a9c8,0x5da9be,0xb0b8c5];
  const parts=model.children.filter(object=>{let found=false;object.traverse(child=>{if(child.isMesh)found=true;});return found;}).map((object,index)=>{
   const partCenter=new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
   let direction=partCenter.clone().sub(center),offset;
@@ -58,14 +57,7 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
    if(radius<extent*.07){const angle=index*2.399963;direction.set(Math.cos(angle),.6+index*.06,Math.sin(angle));}
    offset=direction.normalize().multiplyScalar(extent*(.23+Math.min(radius/extent,.7)*.16));
   }
-  let color=palette[index%palette.length];const name=object.name.toLowerCase();
-  if(/impeller|paddle|rotor/.test(name))color=0x3a9a8c;
-  else if(/copper|bush|nut|bolt/.test(name))color=0xcd9b69;
-  else if(/case.bottom|tank|vessel/.test(name))color=0x438fd0;
-  else if(/case.top|pipe|elbow/.test(name))color=0xa7b8ce;
-  else if(/gasket|belt/.test(name))color=0x394c69;
-  else if(/flange/.test(name))color=0x9b86c9;
-  return{object,name:object.name,base:object.position.clone(),offset,color,meshes:[]};
+  return{object,name:object.name,base:object.position.clone(),offset,meshes:[]};
  });
  const originalMaterials=new Set(),meshes=[],edges=[];
  for(const part of parts){
@@ -88,25 +80,24 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
  model.position.sub(center);
  const group=new THREE.Group();group.add(model);group.scale.setScalar(3/extent);
  const scene=new THREE.Scene();scene.add(group);
- scene.add(new THREE.HemisphereLight(0xf5f9ff,0x526886,1.65));
- [[4,6,5,2.3],[-5,2,-3,1.3],[1,-4,3,.45]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
+ scene.add(new THREE.HemisphereLight(0xf5f9ff,0x526886,.65));
+ [[4,6,5,1.2],[-5,2,-3,.3],[1,-4,3,.35]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
  let renderer;
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch(error){disposeTree(model);throw error;}
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,matchMedia('(max-width:760px)').matches?1.5:2));
  renderer.setClearColor(0xe3ecfa,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=options.cover?.78:1.05;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=options.cover?.78:.85;
  const camera=new THREE.PerspectiveCamera(36,1,.01,100);
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',options.label);
  container.replaceChildren(canvas);
  const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.09;
  controls.minDistance=.65;controls.maxDistance=30;controls.autoRotateSpeed=1.05;
- let disposed=false,raf=0,dirty=true,explosionCurrent=0,explosionTarget=0,showEdges=false,colours=!options.cover;
+ let disposed=false,raf=0,dirty=true,explosionCurrent=0,explosionTarget=0,showEdges=false;
  function applyAppearance(){
   for(const part of parts){
    const ghost=options.focusPart&&!new RegExp(options.focusPart,'i').test(part.name)&&explosionTarget===0;
    for(const item of part.meshes)for(const original of item.materials){
     const material=original.material;
-    if(material.color){if(colours)material.color.set(part.color);else if(original.color)material.color.copy(original.color);}
     material.opacity=ghost?Math.min(original.opacity,.18):original.opacity;
     material.transparent=ghost||original.transparent;material.depthWrite=ghost?false:original.depthWrite;
     material.needsUpdate=true;
@@ -118,8 +109,8 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
   showEdges=active;
   if(active&&!edges.length)for(const mesh of meshes){
    const count=mesh.geometry.index?mesh.geometry.index.count:mesh.geometry.attributes.position.count;
-   if(count<180000){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,28),new THREE.LineBasicMaterial({color:options.cover?0x1e2838:0x24446c,transparent:true,opacity:options.cover?.9:.65}));mesh.add(edge);edges.push(edge);}
-   const outline=new THREE.Mesh(mesh.geometry,new THREE.MeshBasicMaterial({color:options.cover?0x17202c:0x24446c,side:THREE.BackSide}));
+   if(count<180000){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,28),new THREE.LineBasicMaterial({color:0x555555,transparent:true,opacity:.62}));mesh.add(edge);edges.push(edge);}
+   const outline=new THREE.Mesh(mesh.geometry,new THREE.MeshBasicMaterial({color:0x555555,side:THREE.BackSide,transparent:true,opacity:.55,depthWrite:false}));
    const origin=mesh.geometry.boundingBox.getCenter(new THREE.Vector3());outline.scale.setScalar(1.002);outline.position.copy(origin).multiplyScalar(-.002);mesh.add(outline);edges.push(outline);
   }
   edges.forEach(edge=>edge.visible=active);dirty=true;
@@ -138,7 +129,7 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
    const point=new THREE.Vector3(x,y,z).sub(target),depth=point.dot(direction);
    distance=Math.max(distance,Math.abs(point.dot(right))/tanH+depth,Math.abs(point.dot(up))/tanV+depth);
   }
-  camera.position.copy(direction.multiplyScalar(Math.max(1.2,distance*1.09))).add(target);controls.target.copy(target);controls.update();dirty=true;
+  camera.position.copy(direction.multiplyScalar(Math.max(1.2,distance*.98))).add(target);controls.target.copy(target);controls.update();dirty=true;
  }
  function setExplosion(value){
   explosionTarget=Math.min(1,Math.max(0,value));applyAppearance();applyExplosion(explosionTarget);reset();applyExplosion(explosionCurrent);
@@ -146,7 +137,7 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
  }
  const resize=()=>{if(disposed||!container.clientWidth||!container.clientHeight)return;renderer.setSize(container.clientWidth,container.clientHeight,false);camera.aspect=container.clientWidth/container.clientHeight;camera.updateProjectionMatrix();reset();};
  const observer=new ResizeObserver(resize);observer.observe(container);
- applyAppearance();if(options.cover)setEdges(true);resize();
+ applyAppearance();setEdges(true);resize();
  function animate(){
   if(disposed)return;raf=requestAnimationFrame(animate);
   const moving=Math.abs(explosionTarget-explosionCurrent)>.0001;
@@ -172,7 +163,6 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
   reset,setExplosion,
   toggle(action){
    if(action==='explode'&&parts.length>1){setExplosion(explosionTarget>0?0:1);return explosionTarget>0;}
-   if(action==='colours'){colours=!colours;applyAppearance();return colours;}
    if(action==='wireframe'){setEdges(!showEdges);return showEdges;}
    if(action==='spin'){controls.autoRotate=!controls.autoRotate;dirty=true;return controls.autoRotate;}
    return false;
