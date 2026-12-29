@@ -1,4 +1,4 @@
-// Local, dependency-vendored STL viewer. No remote requests or Onshape account required.
+// Local, dependency-vendored GLB/STL viewer with Smart Assembly Unwrapping and Dark/Light theme adaptation.
 window.createCadViewer=async function(container,path,options){
  const [THREE,{OrbitControls},{STLLoader}]=await Promise.all([import('./assets/vendor/three.module.js'),import('./assets/vendor/OrbitControls.js'),import('./assets/vendor/STLLoader.js')]);
  if(path.endsWith('.glb'))return createGlbViewer(THREE,OrbitControls,container,path,options);
@@ -10,13 +10,14 @@ window.createCadViewer=async function(container,path,options){
  geometry.scale(3/extent,3/extent,3/extent);geometry.computeBoundingSphere();
  let renderer;
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch(error){geometry.dispose();throw error;}
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(max-width:760px)').matches?1.5:2));renderer.setClearColor(0xe3ecfa,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
+ const isDark=options.theme==='dark';
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(max-width:760px)').matches?1.5:2));renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=isDark?1.02:.88;
  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(36,1,.01,100);
  const material=new THREE.MeshStandardMaterial({color:0x9cb2d1,metalness:.36,roughness:.4,side:THREE.DoubleSide});
  const mesh=new THREE.Mesh(geometry,material);scene.add(mesh);
- const edgeGeometry=new THREE.EdgesGeometry(geometry,25);const edgeMaterial=new THREE.LineBasicMaterial({color:0x555555,transparent:true,opacity:.62});const edges=new THREE.LineSegments(edgeGeometry,edgeMaterial);edges.visible=true;scene.add(edges);
- scene.add(new THREE.HemisphereLight(0xf7fbff,0x52657f,.65));
- [[4,6,5,1.2],[-5,2,-3,.3],[1,-4,3,.35]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
+ const edgeGeometry=new THREE.EdgesGeometry(geometry,25);const edgeMaterial=new THREE.LineBasicMaterial({color:isDark?0xa9c3e8:0x4b5c75,transparent:true,opacity:isDark?.45:.62});const edges=new THREE.LineSegments(edgeGeometry,edgeMaterial);edges.visible=false;scene.add(edges);
+ const hemi=new THREE.HemisphereLight(0xf7fbff,0x52657f,isDark?.95:.68);scene.add(hemi);
+ [[4,6,5,1.25],[-5,2,-3,.38],[1,-4,3,.4]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',options.label);canvas.addEventListener('contextmenu',e=>e.preventDefault());
  container.replaceChildren(canvas);
  const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=2;controls.maxDistance=18;controls.autoRotateSpeed=1.2;controls.target.set(0,0,0);
@@ -26,7 +27,15 @@ window.createCadViewer=async function(container,path,options){
  const observer=new ResizeObserver(resize);observer.observe(container);resize();
  const animate=()=>{if(disposed)return;raf=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
  const keyHandler=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','r','R'].includes(e.key))e.preventDefault();const offset=camera.position.clone().sub(controls.target);const spherical=new THREE.Spherical().setFromVector3(offset);if(e.key==='ArrowLeft')spherical.theta-=.12;if(e.key==='ArrowRight')spherical.theta+=.12;if(e.key==='ArrowUp')spherical.phi=Math.max(.05,spherical.phi-.12);if(e.key==='ArrowDown')spherical.phi=Math.min(Math.PI-.05,spherical.phi+.12);if(e.key==='+'||e.key==='=')spherical.radius=Math.max(2,spherical.radius*.9);if(e.key==='-')spherical.radius=Math.min(18,spherical.radius*1.1);if(e.key.toLowerCase()==='r'){reset();return;}camera.position.copy(new THREE.Vector3().setFromSpherical(spherical).add(controls.target));controls.update();};canvas.addEventListener('keydown',keyHandler);
- return{capture(){renderer.render(scene,camera);return canvas.toDataURL('image/png');},zoom(factor){camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();},reset,toggle(action){if(action==='wireframe'){edges.visible=!edges.visible;return edges.visible;}if(action==='spin'){controls.autoRotate=!controls.autoRotate;return controls.autoRotate;}return false;},dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);observer.disconnect();canvas.removeEventListener('keydown',keyHandler);controls.dispose();geometry.dispose();material.dispose();edgeGeometry.dispose();edgeMaterial.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();}};
+ return{
+  componentCount:1,
+  setTheme(theme){const dark=theme==='dark';renderer.toneMappingExposure=dark?1.02:.88;hemi.intensity=dark?.95:.68;edgeMaterial.color.setHex(dark?0xa9c3e8:0x4b5c75);edgeMaterial.opacity=dark?.45:.62;},
+  capture(){renderer.render(scene,camera);return canvas.toDataURL('image/png');},
+  zoom(factor){camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();},
+  reset,
+  toggle(action){if(action==='wireframe'){edges.visible=!edges.visible;return edges.visible;}if(action==='spin'){controls.autoRotate=!controls.autoRotate;return controls.autoRotate;}return false;},
+  dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);observer.disconnect();canvas.removeEventListener('keydown',keyHandler);controls.dispose();geometry.dispose();material.dispose();edgeGeometry.dispose();edgeMaterial.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();}
+ };
 };
 
 async function createGlbViewer(THREE,OrbitControls,container,path,options){
@@ -43,23 +52,42 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
  const asset=await loader.parseAsync(data,new URL('.',new URL(path,location.href)).href);
  const model=asset.scene;
  if(options.signal?.aborted){disposeTree(model);options.signal.throwIfAborted();}
+ model.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
  const extent=Math.max(size.x,size.y,size.z);
  if(!Number.isFinite(extent)||extent<=0){disposeTree(model);throw new Error('Empty model');}
- const parts=model.children.filter(object=>{let found=false;object.traverse(child=>{if(child.isMesh)found=true;});return found;}).map((object,index)=>{
+
+ // Unwrap single-root SolidWorks assembly wrapper so Exploded View separates real sub-components
+ const hasMesh=object=>{let found=false;object.traverse(child=>{if(child.isMesh)found=true;});return found;};
+ let partRoot=model;
+ for(let depth=0;depth<5;depth++){
+  const meshChildren=partRoot.children.filter(hasMesh);
+  if(meshChildren.length===1&&!meshChildren[0].isMesh&&meshChildren[0].children.filter(hasMesh).length>1){
+   partRoot=meshChildren[0];
+  }else{
+   break;
+  }
+ }
+ partRoot.updateMatrixWorld(true);
+
+ const parts=partRoot.children.filter(hasMesh).map((object,index)=>{
   const partCenter=new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
-  let direction=partCenter.clone().sub(center),offset;
+  let direction=partCenter.clone().sub(center),worldOffset;
   if(options.pumpView){
    let weight=0;if(/case.bottom/i.test(object.name))weight=.8;else if(/impeller/i.test(object.name))weight=.27;else if(/case.top/i.test(object.name))weight=-.27;else if(/copper/i.test(object.name))weight=-.8;
-   offset=new THREE.Vector3(0,0,weight*extent);
+   worldOffset=new THREE.Vector3(0,0,weight*extent);
   }else{
    const radius=direction.length();
    if(radius<extent*.07){const angle=index*2.399963;direction.set(Math.cos(angle),.6+index*.06,Math.sin(angle));}
-   offset=direction.normalize().multiplyScalar(extent*(.23+Math.min(radius/extent,.7)*.16));
+   worldOffset=direction.normalize().multiplyScalar(extent*(.23+Math.min(radius/extent,.7)*.16));
   }
+  const p0=partRoot.worldToLocal(partCenter.clone());
+  const p1=partRoot.worldToLocal(partCenter.clone().add(worldOffset));
+  const offset=p1.sub(p0);
   return{object,name:object.name,base:object.position.clone(),offset,meshes:[]};
  });
- const originalMaterials=new Set(),meshes=[],edges=[];
+
+ const originalMaterials=new Set(),meshes=[],edgeLines=[],edgeOutlines=[];
  for(const part of parts){
   part.object.traverse(object=>{
    if(!object.isMesh)return;
@@ -69,7 +97,7 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
    const materials=incoming.map(original=>{
     originalMaterials.add(original);const material=original.clone();
     material.side=THREE.DoubleSide;
-    if('metalness'in material){material.metalness=Math.min(material.metalness,.3);material.roughness=Math.max(material.roughness,.38);}
+    if('metalness'in material){material.metalness=Math.min(material.metalness,.32);material.roughness=Math.max(material.roughness,.36);}
     return{material,color:material.color?.clone(),opacity:material.opacity,transparent:material.transparent,depthWrite:material.depthWrite};
    });
    object.material=Array.isArray(object.material)?materials.map(m=>m.material):materials[0].material;
@@ -80,13 +108,16 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
  model.position.sub(center);
  const group=new THREE.Group();group.add(model);group.scale.setScalar(3/extent);
  const scene=new THREE.Scene();scene.add(group);
- scene.add(new THREE.HemisphereLight(0xf5f9ff,0x526886,.65));
- [[4,6,5,1.2],[-5,2,-3,.3],[1,-4,3,.35]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);});
+ let isDark=options.theme==='dark';
+ const hemi=new THREE.HemisphereLight(0xf6faff,0x526886,isDark?.98:.68);
+ scene.add(hemi);
+ const lights=[];
+ [[4,6,5,1.25],[-5,2,-3,.42],[1,-4,3,.42]].forEach(([x,y,z,intensity])=>{const light=new THREE.DirectionalLight(0xffffff,intensity);light.position.set(x,y,z);scene.add(light);lights.push(light);});
  let renderer;
  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch(error){disposeTree(model);throw error;}
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,matchMedia('(max-width:760px)').matches?1.5:2));
- renderer.setClearColor(0xe3ecfa,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=options.cover?.78:.85;
+ renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=options.cover?.78:(isDark?1.04:.88);
  const camera=new THREE.PerspectiveCamera(36,1,.01,100);
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',options.label);
  container.replaceChildren(canvas);
@@ -105,15 +136,26 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
   }
   dirty=true;
  }
+ function updateEdgeColors(){
+  const lineHex=isDark?0x9cb9e3:0x4b5c75;
+  const lineOpacity=isDark?.42:.62;
+  const outHex=isDark?0x1e2c42:0x555555;
+  const outOpacity=isDark?.28:.5;
+  edgeLines.forEach(e=>{e.material.color.setHex(lineHex);e.material.opacity=lineOpacity;});
+  edgeOutlines.forEach(e=>{e.material.color.setHex(outHex);e.material.opacity=outOpacity;});
+ }
  function setEdges(active){
   showEdges=active;
-  if(active&&!edges.length)for(const mesh of meshes){
+  if(active&&!edgeLines.length&&!edgeOutlines.length)for(const mesh of meshes){
    const count=mesh.geometry.index?mesh.geometry.index.count:mesh.geometry.attributes.position.count;
-   if(count<180000){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,28),new THREE.LineBasicMaterial({color:0x555555,transparent:true,opacity:.62}));mesh.add(edge);edges.push(edge);}
-   const outline=new THREE.Mesh(mesh.geometry,new THREE.MeshBasicMaterial({color:0x555555,side:THREE.BackSide,transparent:true,opacity:.55,depthWrite:false}));
-   const origin=mesh.geometry.boundingBox.getCenter(new THREE.Vector3());outline.scale.setScalar(1.002);outline.position.copy(origin).multiplyScalar(-.002);mesh.add(outline);edges.push(outline);
+   if(count<180000){
+    const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,28),new THREE.LineBasicMaterial({color:isDark?0x9cb9e3:0x4b5c75,transparent:true,opacity:isDark?.42:.62}));
+    mesh.add(edge);edgeLines.push(edge);
+   }
+   const outline=new THREE.Mesh(mesh.geometry,new THREE.MeshBasicMaterial({color:isDark?0x1e2c42:0x555555,side:THREE.BackSide,transparent:true,opacity:isDark?.28:.5,depthWrite:false}));
+   const origin=mesh.geometry.boundingBox.getCenter(new THREE.Vector3());outline.scale.setScalar(1.002);outline.position.copy(origin).multiplyScalar(-.002);mesh.add(outline);edgeOutlines.push(outline);
   }
-  edges.forEach(edge=>edge.visible=active);dirty=true;
+  edgeLines.forEach(e=>e.visible=active);edgeOutlines.forEach(e=>e.visible=active);dirty=true;
  }
  const applyExplosion=value=>{parts.forEach(part=>part.object.position.copy(part.base).addScaledVector(part.offset,value));dirty=true;};
  function reset(){
@@ -135,9 +177,16 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
   explosionTarget=Math.min(1,Math.max(0,value));applyAppearance();applyExplosion(explosionTarget);reset();applyExplosion(explosionCurrent);
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){explosionCurrent=explosionTarget;applyExplosion(explosionCurrent);}
  }
+ function setTheme(theme){
+  isDark=theme==='dark';
+  renderer.toneMappingExposure=options.cover?.78:(isDark?1.04:.88);
+  hemi.intensity=isDark?.98:.68;
+  updateEdgeColors();
+  dirty=true;
+ }
  const resize=()=>{if(disposed||!container.clientWidth||!container.clientHeight)return;renderer.setSize(container.clientWidth,container.clientHeight,false);camera.aspect=container.clientWidth/container.clientHeight;camera.updateProjectionMatrix();reset();};
  const observer=new ResizeObserver(resize);observer.observe(container);
- applyAppearance();setEdges(true);resize();
+ applyAppearance();setEdges(false);resize();
  function animate(){
   if(disposed)return;raf=requestAnimationFrame(animate);
   const moving=Math.abs(explosionTarget-explosionCurrent)>.0001;
@@ -158,6 +207,7 @@ async function createGlbViewer(THREE,OrbitControls,container,path,options){
  canvas.addEventListener('keydown',keyHandler);
  return{
   componentCount:parts.length,componentNames:parts.map(part=>part.name),
+  setTheme,
   capture(){renderer.render(scene,camera);return canvas.toDataURL('image/png');},
   zoom(factor){camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();dirty=true;},
   reset,setExplosion,
